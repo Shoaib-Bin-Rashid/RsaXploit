@@ -305,14 +305,9 @@ class SmallRootAttack(Attack):
         e = keys[0].e
         for c in c_list:
             try:
-                if gmpy2:
-                    m, ok = gmpy2.iroot(c, e)
-                    if ok:
-                        return AttackResult(self.name, True, long_to_bytes(int(m)), info="m^e < n")
-                else:
-                    m = int(round(c ** (1.0 / e)))
-                    if pow(m, e) == c:
-                        return AttackResult(self.name, True, long_to_bytes(m), info="m^e < n")
+                m, ok = integer_nth_root(c, e)
+                if ok:
+                    return AttackResult(self.name, True, long_to_bytes(int(m)), info="m^e < n")
             except Exception:
                 pass
         return AttackResult(self.name, False, info="small_root")
@@ -346,14 +341,9 @@ class HastadsBroadcastAttack(Attack):
                 M_e = crt(cvals, n_list)
             except Exception:
                 return AttackResult(self.name, False, info="CRT")
-            if gmpy2:
-                m, ok = gmpy2.iroot(M_e, e)
-                if ok:
-                    return AttackResult(self.name, True, long_to_bytes(int(m)), info=f"e={e}")
-            else:
-                m = int(round(M_e ** (1.0 / e)))
-                if pow(m, e) == M_e:
-                    return AttackResult(self.name, True, long_to_bytes(m), info=f"e={e}")
+            m, ok = integer_nth_root(M_e, e)
+            if ok:
+                return AttackResult(self.name, True, long_to_bytes(int(m)), info=f"e={e}")
         return AttackResult(self.name, False, info="hastads")
 
 
@@ -1023,6 +1013,35 @@ class CoppersmithAttack(Attack):
 
 
 # ========= Attack helpers =========
+def integer_nth_root(x: int, e: int) -> Tuple[int, bool]:
+    """Exact integer e-th root. Returns (root, is_exact).
+
+    Uses gmpy2 when available, otherwise an integer Newton iteration. The
+    float-based ``round(x ** (1.0/e))`` is not usable here because it loses
+    precision for the large integers produced by RSA, so a pure-integer
+    method is required for the no-gmpy2 code path.
+    """
+    if x < 0:
+        return 0, False
+    if x in (0, 1) or e == 1:
+        return x, True
+    if gmpy2:
+        r, ok = gmpy2.iroot(x, e)
+        return int(r), bool(ok)
+    # integer Newton's method
+    r = 1 << ((x.bit_length() + e - 1) // e)  # upper bound on the root
+    while True:
+        t = ((e - 1) * r + x // (r ** (e - 1))) // e
+        if t >= r:
+            break
+        r = t
+    while r ** e > x:
+        r -= 1
+    while (r + 1) ** e <= x:
+        r += 1
+    return r, r ** e == x
+
+
 def invmod(a: int, n: int) -> int:
     try:
         return pow(a, -1, n)
