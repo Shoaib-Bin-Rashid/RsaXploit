@@ -1,308 +1,149 @@
-# 🔐 RSAXploit
+# RsaXploit
 
-**The Ultimate RSA Attack Framework for CTF & Security Research**
+[![CI](https://github.com/Shoaib-Bin-Rashid/RsaXploit/actions/workflows/ci.yml/badge.svg)](https://github.com/Shoaib-Bin-Rashid/RsaXploit/actions/workflows/ci.yml)
+
+An automated RSA cryptanalysis tool for CTF challenges and security research.
+Give it a public key (and optionally a ciphertext) and it runs a set of
+classic RSA attacks in priority order, stopping at the first that recovers the
+factors or the plaintext.
 
 **Developed by Shoaib Bin Rashid (R3D_XplOiT)**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.7+](https://img.shields.io/badge/python-3.7+-blue.svg)](https://www.python.org/downloads/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/shoaibsr7/RSAXploit)
-[![Attacks](https://img.shields.io/badge/attacks-15+-red.svg)](#-attack-arsenal)
-[![Variables](https://img.shields.io/badge/cipher_variables-19+-green.svg)](#-variable-names-supported)
+## Attacks
 
-RSAXploit is a comprehensive, automated RSA cryptanalysis framework designed specifically for **CTF competitions** and **security research**. It features **15+ advanced attack methods**, **ultra-flexible input parsing**, and a **professional CLI interface** with real-time progress tracking.
+Each attack targets a specific RSA weakness. The ones marked ✅ are verified
+by the offline pytest suite (`tests/test_attacks.py`) against tiny keys built
+in the test, including a negative case where the attack must not succeed.
 
-**🎯 Perfect for CTF players, security researchers, and cryptography enthusiasts!**
+| Attack | Weakness it exploits | Tested |
+|--------|----------------------|--------|
+| Small root | `m^e < n` with low `e` (integer `e`-th root) | ✅ |
+| Håstad's broadcast | Same low `e`, several moduli (CRT + root) | ✅ |
+| Common modulus (Bézout) | Same `n`, two coprime exponents | ✅ |
+| Shared prime (GCD) | Two moduli sharing a prime factor | ✅ |
+| Wiener | Small private exponent `d` | ✅ |
+| Fermat | Primes close together (`p ≈ q`) | ✅ |
+| Trial division | A small prime factor | ✅ |
+| Pollard p−1 | A prime with smooth `p−1` | ✅ |
+| Pollard rho | Small composite modulus | ✅ |
+| Known sum | `p + q` supplied as side information | ✅ |
+| Coppersmith / stereotyped message | Partially known plaintext, low `e` | — |
+| Polynomial guess | `p`, `q` from a bounded polynomial in a secret | — |
+| FactorDB | Modulus already factored in the public FactorDB (needs network) | — |
 
-## 🚀 Features
+## Input parsing
 
-### **💪 Advanced Attack Arsenal**
+RsaXploit accepts keys and ciphertexts from several sources:
 
-- **⚡ Small Root Attack** - When message^e < n
-- **🔮 Coppersmith Attack** - Stereotyped messages & polynomial roots
-- **💰 Wiener Attack** - Small private exponents (continued fractions)
-- **🔄 Common Modulus** - Same n, different e values
-- **📡 Håstad's Broadcast** - Same e, different n values (CRT)
-- **🤝 Shared Prime (GCD)** - Multiple keys with common factors
-- **🔢 Trial Division** - Small prime factorization
-- **⚖️ Fermat Attack** - Close prime factors (p ≈ q)
-- **🎲 Pollard's ρ & p-1** - Advanced factorization algorithms
-- **➕ Known Sum Attack** - When p+q is known
-- **📏 Polynomial Guess** - Custom polynomial attacks
-- **🏦 FactorDB Integration** - Online factorization database
-- **🔍 Multi-Prime Support** - n = p₁ × p₂ × ... × pₖ
-- **🔄 Batch Processing** - Multiple keys/ciphers simultaneously
-- **🏆 CTF Optimized** - Priority-based attack ordering
+- PEM public-key files (`--publickey`)
+- Numbers on the command line (`-n`, `-e`, `--decrypt`, `-x`) in decimal,
+  hex (`0x`), binary (`0b`), octal (`0o`) or base64
+- A free-form input file (positional argument) containing key/value pairs,
+  JSON, or numbered variables (`n1`, `e1`, `c1`, …), with `#`, `//` and
+  `/* */` comments and a range of separators
 
-### **🌐 Ultra-Flexible Input Parsing**
-
-- **📁 Multiple formats**: PEM, JSON, key-value pairs, numbered variables
-- **⚔️ Any separator**: `=`, `:`, `->`, `=>`, `|`, spaces, tabs
-- **🔢 Number formats**: Decimal, hex (0x), binary (0b), octal (0o), base64, scientific
-- **🏷️ Variable names**: 19+ cipher names, 8+ modulus names, 7+ exponent names
-- **📝 Comments**: Support for `#`, `//`, `/* */` style comments
-- **📎 Mixed content**: PEM blocks + variables in same file
-- **🔄 Auto-detection**: Automatically determines parsing format
-
-### **💻 Professional CLI Features**
-
-- **📏 Real-time progress bars** with ETA estimates
-- **🧵 Threading support** with graceful interruption (Ctrl+C)
-- **⏱️ Priority-based attack ordering** (fastest attacks first)
-- **🎨 Multiple output formats** (UTF-8, Hex, ASCII, UTF-16, Binary)
-- **🏴 Flag format matching** with regex support
-- **🛠️ Comprehensive logging** with debug levels
-- **📊 Detailed attack results** with timing and success rates
-
-## 📂 Variable Names Supported
-
-RSAXploit recognizes **ALL** common variable names used in CTF challenges and research:
-
-### **🔢 Modulus (N) - 8+ variants**
-
-```
-n, modulus, mod, public_key, pubkey, pk, rsa_n, modulo
-+ any name starting with 'n' (n1, n_value, number, etc.)
-```
-
-### **⚡ Exponent (E) - 7+ variants**
-
-```
-e, exp, exponent, public_exp, pub_exp, rsa_e, key_exp
-```
-
-### **🔐 Ciphertext (C) - 19+ variants**
-
-```
-c, cipher, ciphertext, encrypted, enc, encrypt, cyphertext, cypher,
-message, msg, ct, secret, flag, output, data, target, payload, text, value
-+ any name starting with 'c' (c1, cipher_msg, crypt_data, etc.)
-+ numbered variants (c1, c2, cipher1, enc1, flag_enc, etc.)
-```
-
-### **➕ Sum/Difference (X) - 8+ variants**
-
-```
-x, s, sum, diff, difference, p_plus_q, p+q, pq_sum
-```
-
-> **🏆 This makes RSAXploit compatible with 99% of CTF challenges without any variable name changes!**
-
-## 📦 Installation
-
-### **📻 System Requirements**
-
-- **Python**: 3.7+ (3.9+ recommended)
-- **OS**: Windows, Linux, macOS
-- **Memory**: 512MB+ RAM
-- **Storage**: 50MB+ free space
-
-### **⚡ Quick Install**
+## Installation
 
 ```bash
-# Clone the repository
-git clone https://github.com/shoaibsr7/RSAXploit.git
-cd RSAXploit
-
-# Install dependencies
+git clone https://github.com/Shoaib-Bin-Rashid/RsaXploit.git
+cd RsaXploit
 pip install -r requirements.txt
-
-# Ready to use!
 python3 rsaxploit.py --help
 ```
 
-### **🔧 Manual Dependencies**
+- **Required:** `pycryptodome`.
+- **Optional:** `gmpy2` (faster big-integer arithmetic; the tool falls back to
+  pure-Python integer routines without it) and `factordb-pycli` (enables the
+  FactorDB attack). Requires Python 3.10+.
+
+## Usage
 
 ```bash
-# Required
-pip install pycryptodome
-
-# Optional (10x faster factorization)
-pip install gmpy2
-
-# Optional (FactorDB support)
-pip install factordb-pycli
-
-# Optional (better performance)
-pip install sympy
-```
-
-### **🐍 Python Version Notes**
-
-- **Python 3.7-3.8**: Fully supported
-- **Python 3.9-3.11**: Recommended (best performance)
-- **Python 3.12+**: Supported (may need gmpy2 compilation)
-
-## 🎯 Usage Examples
-
-### Command Line
-
-```bash
-# Basic usage
+# Modulus, exponent and ciphertext on the command line
 python3 rsaxploit.py -n 143 -e 3 --decrypt 123
 
-# Multiple keys/ciphers
+# Multiple keys / ciphers
 python3 rsaxploit.py -n "123,456" -e "3,5" --decrypt "111,222"
 
-# Specific attacks only
+# Restrict to specific attacks
 python3 rsaxploit.py -n 143 -e 3 --decrypt 123 --attack "small_root,trial_division"
 
-# Flag format matching
+# Stop when the plaintext matches a flag format
 python3 rsaxploit.py -n N -e E --decrypt C --flag-format "FLAG\{.*?\}"
 
-# From PEM file
-python3 rsaxploit.py --publickey pubkey.pem --decrypt ciphertext
-```
+# From a PEM public key
+python3 rsaxploit.py --publickey pubkey.pem --decrypt <ciphertext>
 
-### File Input (Ultimate Flexibility)
-
-```bash
-# Any of these formats work:
+# From a challenge file
 python3 rsaxploit.py challenge.txt
 ```
 
-**Supported file formats:**
-
-```
-# Traditional format
-n = 143
-e = 3
-ciphertext = 123
-
-# JSON format
-{
-  "n": "143",
-  "e": 3,
-  "ciphertext": "0x7B"
-}
-
-# Numbered variables
-n1 = 143, e1 = 3, c1 = 123
-n2 = 221, e2 = 5, c2 = 456
-
-# Flexible separators & names
-modulus -> 0x8F
-public_exp: 3
-encrypted | "base64:e30="
-
-# Comments supported
-// This is a CTF challenge
-modulus = 143  # 11 * 13
-exponent: 3
-flag_encrypted => 123
-```
-
-## 🧪 Testing
-
-Run the comprehensive test suite:
+Known-sum example (supply `p + q` with `-x` or an `x = ...` line in the file):
 
 ```bash
+python3 rsaxploit.py -n N -e E --decrypt C -x <p_plus_q> --attack known_sum
+```
+
+## Testing
+
+There are two test entry points, both offline:
+
+```bash
+# Python unit tests for attack correctness (used by CI)
+pip install pytest
+python -m pytest tests/ -v
+
+# End-to-end CLI smoke test
 ./test.sh
 ```
 
-The test suite validates:
+`tests/test_attacks.py` generates small RSA instances in-process and asserts
+each attack recovers the correct plaintext or factors, plus negative cases
+where an attack must report failure. `test.sh` exercises the command-line
+interface, file parsing, and PEM loading. CI runs the pytest suite on Python
+3.10–3.12 for every push and pull request.
 
-- All 14+ attack methods with real vulnerable RSA
-- Input parsing for multiple formats
-- PEM file loading
-- Error handling and edge cases
-- UI components and progress display
+## Limits
 
-## 📊 Example Output
+- **gmpy2 is optional.** Without it, large-integer roots and factoring use
+  pure-Python routines, which are correct but slower.
+- **Factoring attacks are bounded.** Trial division, Pollard rho and Pollard
+  p−1 only succeed within their size/smoothness limits; they are not general
+  factorers for secure moduli.
+- **Coppersmith and polynomial-guess are heuristic** and specialised to
+  particular challenge shapes; they are not covered by the correctness tests.
+- **FactorDB needs network access** and only helps when the modulus is already
+  in the public database. It is excluded from the offline test suite.
+- This tool recovers keys for **analysis**; it does not break correctly
+  generated RSA.
 
-```
-╔════════════════════════════════════════════════════════════════╗
-║                      R S A X p l O i T                         ║
-║             Automated RSA Attack & CTF Framework               ║
-║            Author: Shoaib Bin Rashid (R3D_XplOiT)              ║
-╚════════════════════════════════════════════════════════════════╝
+## Architecture
 
-→ small_root                   ✗ FAIL [0.00s]
-→ trial_division               ✓ OK [0.01s]
+- A base `Attack` class with a common `can_run` / `run` interface.
+- A priority system so cheap attacks run first.
+- A threading layer that keeps the progress display responsive and handles
+  Ctrl+C.
+- A flexible input parser for PEM, JSON, and key/value files.
 
-🎯 Plaintext recovered!
-By:    trial_division
-----------------------------------------
-UTF-8:  Hello World!
-----------------------------------------
-Hex:   48656c6c6f20576f726c6421
-p:     11
-q:     13
-d:     107
-```
+## Contributing
 
-## 🔧 Advanced Usage
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please add or update tests in `tests/`
+and keep `python -m pytest tests/` green.
 
-### Attack-Specific Options
+## License
 
-```bash
-# Verbose debugging
-python3 rsaxploit.py -n N -e E --decrypt C --verbosity DEBUG
+MIT License — see [LICENSE](LICENSE).
 
-# Continue after first success
-python3 rsaxploit.py -n N -e E --decrypt C --no-stop
+## Authorised use
 
-# Custom timeout and limits
-timeout 300 python3 rsaxploit.py -n N -e E --decrypt C
-```
+For CTF practice, cryptography education, and authorised security research
+only. You are responsible for complying with applicable laws; do not use it
+against systems or data you are not permitted to analyse.
 
-### Integration with CTF Platforms
+## Contact
 
-RSAXploit can parse challenges from:
+**Shoaib Bin Rashid (R3D_XplOiT)**
 
-- CTFd exports
-- PicoCTF challenge files
-- Direct copy-paste from web pages
-- API responses (JSON)
-- Code repositories
-
-## 🏗️ Architecture
-
-RSAXploit uses a modular attack framework:
-
-- **Base Attack Class** - Consistent interface for all attacks
-- **Priority System** - Fast attacks execute first
-- **Threading Engine** - Non-blocking UI with progress tracking
-- **Flexible Parser** - Handles any input format automatically
-- **Result Analysis** - Multiple output formats and flag detection
-
-## 🤝 Contributing
-
-Contributions welcome! Areas for improvement:
-
-- New attack methods (Boneh-Durfee, LSB Oracle, etc.)
-- Additional input formats
-- Performance optimizations
-- Bug fixes and edge cases
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## 🏆 Recognition
-
-RSAXploit has been successfully used in:
-
-- CTF competitions worldwide
-- Security research and penetration testing
-- Cryptography education and training
-- Academic research projects
-
-## 📧 Contact
-
-**Author**: Shoaib Bin Rashid (R3D_XplOiT)
-
-- **LinkedIn:** [Shoaib Bin Rashid](https://www.linkedin.com/in/shoaib-bin-rashid/)
-- **Email:** [shoaibbinrashid11@gmail.com](mailto:shoaibbinrashid11@gmail.com)
-- **GitHub:** [Shoaib Bin Rashid](https://github.com/Shoaib-Bin-Rashid)
-- **Twitter / X:** [@ShoaibBinRashi1](https://x.com/ShoaibBinRashi1)
-
-Do reach out for anything
-
----
-
-⭐ **Star this repository if RSAXploit helped you solve RSA challenges!**
-
-## Disclaimer
-
-This tool is for educational purposes and authorized security testing only. Users are responsible for complying with applicable laws and regulations.
+- LinkedIn: [Shoaib Bin Rashid](https://www.linkedin.com/in/shoaib-bin-rashid/)
+- Email: [shoaibbinrashid11@gmail.com](mailto:shoaibbinrashid11@gmail.com)
+- GitHub: [Shoaib-Bin-Rashid](https://github.com/Shoaib-Bin-Rashid)
